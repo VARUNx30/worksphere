@@ -1,13 +1,30 @@
 import { Router } from 'express';
-import { register } from './auth.controller.js'
-import { signUpSchema } from './auth.validate.js'
+import { register, login } from './auth.controller.js'
+import { signUpSchema, loginSchema } from './auth.validate.js'
 
 const router = Router();
+
+router.post("/login", (req, res, next) => {
+    const result = loginSchema.safeParse(req.body);
+
+    if (!result.success) {
+        return res.status(400).json({
+            success: false,
+            message: "Validation failed",
+            errors: result.error.issues,
+        });
+    }
+
+    req.body = result.data;
+
+    next();
+}, login);
+
 
 router.post("/register", (req, res, next) => {
     const result = signUpSchema.safeParse(req.body);
 
-    if(!result.success){
+    if (!result.success) {
         return res.status(400).json({
             success: false,
             message: "Validation failed",
@@ -15,7 +32,7 @@ router.post("/register", (req, res, next) => {
                 field: issue.path.join("."),
                 message: issue.message,
             })),
-        }); 
+        });
     }
     req.body = result.data;
     next();

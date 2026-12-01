@@ -1,5 +1,47 @@
 import type { Request, Response } from 'express';
-import { registerUser } from "./auth.service.js"
+import { registerUser, loginUser } from "./auth.service.js"
+
+export const login = async (req: Request, res: Response) => {
+    try {
+        const { email, password } = req.body;
+        const result = await loginUser(email, password);
+
+        // set refresh token in http-only cookie
+        res.cookie("refreshToken", result.refreshToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            maxAge: 7 * 24 * 60 * 60 * 1000,
+            path: "/api/v1/auth",
+        });
+
+        res.status(200).json({
+            success: true,
+            message: "Login successful",
+            data: {
+                user: result.user,
+                accessToken: result.accessToken,
+            },
+        });
+
+    } catch (error) {
+        if (error instanceof Error && error.message === "INVALID_CREDENTIALS") {
+            return res.status(401).json({
+                success: false,
+                message: "Invalid email or password",
+            });
+        }
+
+        console.error("Login error: ", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error",
+        });
+    }
+}
+
+
 
 export const register = async (req: Request, res: Response) => {
     try {
