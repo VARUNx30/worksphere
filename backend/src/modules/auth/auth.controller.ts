@@ -1,5 +1,41 @@
 import type { Request, Response } from 'express';
 import { registerUser, loginUser } from "./auth.service.js"
+import { prisma } from "../../config/prisma.js"
+
+export const getCurrentUser = async (req: Request, res: Response) => {
+    try {
+        const user = await prisma.user.findUnique({
+            where: {
+                id: req.user!.id,
+            },
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                createdAt: true,
+            },
+        });
+
+        if (!user) {
+            return res.status(200).json({
+                success: true,
+                message: "User not found",
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            data: user,
+        });
+    } catch (error) {
+        console.error("Get current user error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error",
+        })
+    }
+}
 
 export const login = async (req: Request, res: Response) => {
     try {
