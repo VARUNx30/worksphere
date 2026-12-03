@@ -1,6 +1,8 @@
 import type { Request, Response } from 'express';
-import { registerUser, loginUser } from "./auth.service.js"
+import { registerUser, loginUser, rotateRefreshToken } from "./auth.service.js"
 import { prisma } from "../../config/prisma.js"
+import { success } from 'zod';
+import { access } from 'fs';
 
 export const getCurrentUser = async (req: Request, res: Response) => {
     try {
@@ -109,6 +111,50 @@ export const register = async (req: Request, res: Response) => {
         return res.status(500).json({
             success: false,
             message: "Invalid server error",
+        });
+    }
+}
+
+export const refresh = async (req: Request, res: Response) => {
+    try {
+        const oldToken = req.cookies?.refreshToken;
+
+        if (!oldToken) {
+            return res.status(401).json({
+                success: false,
+                message: "Refresh token missing"
+            });
+        }
+
+        const tokens = await rotateRefreshToken(oldToken);
+
+        res.cookie("refreshToken", tokens.refreshToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            maxAge: 7 * 24 * 60 * 60 * 1000,
+            path: "/api/v1/auth",
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: "Token refreshed successfully",
+            accessToken: tokens.accessToken
+        });
+
+    } catch (error) {
+        console.log("REFRESH TOKEN ERROR:", error);
+        
+        res.clearCookie("refreshToken", {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            path: "/api/v1/auth"
+        });
+
+        return res.status(401).json({
+            success: false,
+            message: "Invalid or expired refresh token"
         });
     }
 }

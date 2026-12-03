@@ -33,6 +33,21 @@ export const generateRefreshToken = (userId: string) => {
     );
 };
 
+export const verifyRefreshToken = (token: string) => {
+    const refreshSecret = process.env.JWT_REFRESH_SECRET;
+
+    if (!refreshSecret) {
+        throw new Error("JWT_REFRESH_SECRET is missing");
+    }
+
+    return jwt.verify(token, refreshSecret) as {
+        sub: string;
+        jti: string;
+        iat: number;
+        exp: number;
+    };
+};
+
 export const hashToken = (token: string) => {
     return crypto.createHash("sha256").update(token).digest("hex");
 };

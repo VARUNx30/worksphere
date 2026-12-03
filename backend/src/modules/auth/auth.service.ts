@@ -1,6 +1,78 @@
 import bcrypt from 'bcrypt';
 import { prisma } from "../../config/prisma.js";
-import { generateAccessToken, generateRefreshToken, hashToken } from "../../utils/token.js"
+import { generateAccessToken, generateRefreshToken, verifyRefreshToken, hashToken } from "../../utils/token.js"
+
+export const rotateRefreshToken = async (oldToken: string) => {
+    //verify refresh token
+    const payload = verifyRefreshToken(oldToken);
+
+    const userId = payload.sub;
+    if (!userId) throw new Error("INVALID_REFRESH_TOKEN");
+
+    // hash token
+    const oldTokenHash = hashToken(oldToken);
+
+    // generate new tokens
+    const newAccessToken = generateAccessToken(userId);
+    const newRefreshToken = generateRefreshToken(userId);
+    const newHashToken = hashToken(newRefreshToken);
+
+    // rotate tokens using transaction
+    await prisma.$transaction(async (tx) => {
+        
+        const existingToken = await tx.refreshToken.findUnique({
+            where: {
+                tokenHash: oldTokenHash
+            }
+        });
+
+        if (!existingToken) {
+            throw new Error("INVALID_REFRESH_TOKEN");
+        }
+
+        if (existingToken.revokedAt) {
+            throw new Error("REFRESH_TOKEN_REUSED");
+        }
+
+        if (existingToken.expiresAt <= new Date()) {
+            throw new Error("REFRESH_TOKEN_EXPIRED");
+        }
+
+        if (existingToken.userId !== String(userId)) {
+            throw new Error("INVALID_REFRESH_TOKEN");
+        }
+
+        // revoke old token
+        const revoked = await tx.refreshToken.updateMany({
+            where: {
+                id: existingToken.id,
+                revokedAt: null,
+                expiresAt: { gt: new Date() }
+            },
+            data: {
+                revokedAt: new Date(),
+            },
+        });
+
+        if (revoked.count !== 1) {
+            throw new Error("REFRESH_TOKEN_REUSED");
+        }
+
+        // store new refresh token
+        await tx.refreshToken.create({
+            data: {
+                tokenHash: newHashToken,
+                userId: userId,
+                expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+            }
+        });
+    });
+
+    return {
+        accessToken: newAccessToken,
+        refreshToken: newRefreshToken
+    };
+};
 
 export const loginUser = async (email: string, password: string) => {
     // find user
