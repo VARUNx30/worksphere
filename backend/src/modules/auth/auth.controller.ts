@@ -1,8 +1,6 @@
 import type { Request, Response } from 'express';
-import { registerUser, loginUser, rotateRefreshToken } from "./auth.service.js"
+import { registerUser, loginUser, rotateRefreshToken, logoutUser } from "./auth.service.js"
 import { prisma } from "../../config/prisma.js"
-import { success } from 'zod';
-import { access } from 'fs';
 
 export const getCurrentUser = async (req: Request, res: Response) => {
     try {
@@ -78,8 +76,6 @@ export const login = async (req: Request, res: Response) => {
         });
     }
 }
-
-
 
 export const register = async (req: Request, res: Response) => {
     try {
@@ -158,3 +154,31 @@ export const refresh = async (req: Request, res: Response) => {
         });
     }
 }
+
+export const logout = async (req: Request, res: Response) => {
+    try {
+        const refreshToken = req.cookies?.refreshToken;
+
+        if(refreshToken){
+            await logoutUser(refreshToken);
+        }
+
+        res.clearCookie("refreshToken", {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            path: "/api/v1/auth",
+        });
+
+        return res.status(200).json({
+            message: "Logged out successfully",
+        });
+    } catch (error) {
+        console.error("LOGOUT ERROR: ", error);
+        
+        return res.status(500).json({
+            message: "Logout failed",
+        });
+    }
+};
+

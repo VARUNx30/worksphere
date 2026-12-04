@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { register, login, getCurrentUser, refresh } from './auth.controller.js'
+import { register, login, getCurrentUser, refresh, logout } from './auth.controller.js'
 import { signUpSchema, loginSchema } from './auth.validate.js'
 import { authenticate } from '../../middleware/authenticate.js'
 
@@ -7,6 +7,7 @@ const router = Router();
 
 router.get("/me", authenticate, getCurrentUser);
 router.post("/refresh", refresh);
+router.post("/logout", logout);
 
 router.post("/login", (req, res, next) => {
     const result = loginSchema.safeParse(req.body);
@@ -26,6 +27,7 @@ router.post("/login", (req, res, next) => {
 
 
 router.post("/register", (req, res, next) => {
+    
     const result = signUpSchema.safeParse(req.body);
 
     if (!result.success) {

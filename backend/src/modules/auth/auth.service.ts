@@ -19,7 +19,7 @@ export const rotateRefreshToken = async (oldToken: string) => {
 
     // rotate tokens using transaction
     await prisma.$transaction(async (tx) => {
-        
+
         const existingToken = await tx.refreshToken.findUnique({
             where: {
                 tokenHash: oldTokenHash
@@ -161,4 +161,20 @@ export const registerUser = async (data: RegisterInput) => {
     });
 
     return user;
+};
+
+export const logoutUser = async (refreshToken: string) => {
+    const tokenHash = hashToken(refreshToken);
+
+    await prisma.refreshToken.updateMany({
+        where: {
+            tokenHash,
+            revokedAt: null,
+        },
+        data: {
+            revokedAt: new Date(),
+        },
+    });
+
+    return { message: "Logged out successfully" };
 };
